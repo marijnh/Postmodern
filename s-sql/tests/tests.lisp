@@ -347,6 +347,37 @@ name."
   (is (equal (s-sql::sql-type-name 'timestamp-without-time-zone)
              "TIMESTAMP WITHOUT TIME ZONE")))
 
+(defun tsvector-deftype-source-form ()
+  "Return the deftype form for s-sql::tsvector as written in the s-sql
+source, or NIL when the file holds no such form."
+  (let ((*package* (find-package :s-sql)))
+    (with-open-file (in (asdf:system-relative-pathname :s-sql "s-sql/s-sql.lisp"))
+      (loop for form = (read in nil in)
+            until (eq form in)
+            when (and (consp form)
+                      (eq (first form) 'deftype)
+                      (eq (second form) 's-sql::tsvector))
+              return form))))
+
+(test tsvector-deftype-terminates
+  "Evaluating the tsvector deftype twice must return. On SBCL a type that
+expands to itself makes a redefining deftype, typep, and subtypep spin, and
+the spin cannot be interrupted reliably. The expansion is therefore checked
+first, and the form is evaluated only when it does not refer to itself."
+  (let* ((form (tsvector-deftype-source-form))
+         (self-referential
+           (or (null form)
+               (equal (car (last form)) '(quote s-sql::tsvector))
+               #+sbcl (eq (sb-ext:typexpand-1 's-sql::tsvector) 's-sql::tsvector))))
+    (is (consp form))
+    (is (not self-referential))
+    (unless self-referential
+      (eval form)
+      (eval form)
+      (is (typep "tsvector text" 's-sql::tsvector))
+      (is (subtypep 's-sql::tsvector 'string))
+      (is (equal (sql-type-name 's-sql::tsvector) "TSVECTOR")))))
+
 (test s-sql-string
   (is (equal (s-sql::to-s-sql-string '("alpha" "beta" "ceta" "Tau"))
              "(\"alpha\",\"beta\",\"ceta\",\"Tau\")"))
