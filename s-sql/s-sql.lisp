@@ -271,7 +271,11 @@ hyphens."
   `string)
 (deftype serial () 'integer)
 (deftype serial8 () 'integer)
-(deftype tsvector () 'tsvector)
+
+(deftype tsvector ()
+  "PostgreSQL full-text search vector; read back as its text form."
+  'string)
+
 (deftype db-null ()
   "Type for representing NULL values. Use like (or integer db-null)
 for declaring a type to be an integer that may be null."
